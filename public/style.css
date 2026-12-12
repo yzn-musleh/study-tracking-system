@@ -120,3 +120,6 @@ details summary { cursor: pointer; }
 #tip { position: absolute; display: none; background: #1f2933; color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 13px; pointer-events: none; white-space: nowrap; z-index: 5; }
 
 .table th::first-letter { text-transform: uppercase; }
+
+.list li { flex-wrap: wrap; }
+.list li > span:first-child { min-width: 55%; }

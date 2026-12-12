@@ -418,23 +418,28 @@ async function parentMaterial() {
     <div class="card"><h2>${h(t('uploadPdf'))}</h2>
       ${d.subjects.length ? `<form id="up" class="stack">
         <div><label>${h(t('subject'))}</label><select id="subject">${d.subjects.map((s) => `<option value="${s.id}">${h(s.name)}</option>`).join('')}</select></div>
+        <div><label>${h(t('docKind'))}</label><select id="kind"><option value="material">${h(t('kindMaterial'))}</option><option value="past">${h(t('kindPast'))}</option></select></div>
         <input id="pdf" type="file" accept="application/pdf" required>
         <p class="muted">${h(t('uploadHint'))}</p>
+        <p class="muted">${h(t('pastHint'))}</p>
         <button>${h(t('upload'))}</button></form>` : `<p class="muted">${h(t('needSubject'))}</p>`}</div>
     <div class="card"><h2>${h(t('docs'))}</h2>
       ${d.documents.length ? `<ul class="list">${d.documents.map((x) => `<li><span style="flex:1"><b>${h(x.filename)}</b>
-          <span class="muted">${h(x.subject)} · ${x.lessons} ${h(t('lessonsCount'))}</span>
+          <span class="muted">${h(x.subject)} · ${x.kind === 'past' ? h(t('pastTag')) : `${x.lessons} ${h(t('lessonsCount'))}`}</span>
           ${x.note ? `<br><span class="muted">${h(x.note === 'no_text' ? t('noText') : x.note === 'truncated' ? t('truncated') : x.note)}</span>` : ''}</span>
         <span class="tag ${x.status === 'ready' ? 'good' : x.status === 'error' ? 'bad' : 'gold'}">${h(t(`st_${x.status}`))}</span>
+        ${x.kind !== 'past' && x.status === 'ready' && x.has_past && x.lessons ? `<button class="small ghost" data-restyle="${x.id}">${h(t('restyle'))}</button>` : ''}
         ${x.status === 'error' && x.note !== 'no_text' ? `<button class="small" data-retry="${x.id}">${h(t('retry'))}</button>` : ''}
         <button class="small danger" data-del="${x.id}">${h(t('delete'))}</button></li>`).join('')}</ul>` : `<p class="muted">${h(t('none'))}</p>`}</div>`;
     if ($('#up')) $('#up').onsubmit = async (e) => {
       e.preventDefault();
       const form = new FormData();
       form.append('subject_id', val('subject'));
+      form.append('kind', val('kind'));
       form.append('file', $('#pdf').files[0]);
       try { await api('/api/parent/documents', { method: 'POST', form }); toast(t('uploaded')); load(); } catch (err) { fail(err); }
     };
+    on('[data-restyle]', 'click', async (e) => { await api(`/api/parent/documents/${e.target.dataset.restyle}/restyle`, { method: 'POST' }); toast(t('restyling')); load(); });
     on('[data-retry]', 'click', async (e) => { await api(`/api/parent/documents/${e.target.dataset.retry}/retry`, { method: 'POST' }); load(); });
     on('[data-del]', 'click', async (e) => {
       if (!confirm(t('confirmDelete'))) return;

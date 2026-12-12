@@ -155,6 +155,42 @@ try {
   assert.match(seen.requests[0].input[0].content, /Plants make their own food/, 'the PDF text is what the model sees');
   step('PDF -> lesson and quiz through the Responses API');
 
+  // past papers: stored as a style example with no AI call, then used for new and remade questions
+  const upload = async (subjectId, name, line, kind) => {
+    const f = new FormData();
+    f.append('subject_id', String(subjectId));
+    if (kind) f.append('kind', kind);
+    f.append('file', new Blob([makePdf(Array.from({ length: 12 }, (_, i) => `${line} ${i}.`))], { type: 'application/pdf' }), name);
+    const { data } = await call('mom', 'POST', '/api/parent/documents', f, true);
+    let d;
+    for (let i = 0; i < 40 && d?.status !== 'ready' && d?.status !== 'error'; i++) {
+      await sleep(250);
+      d = (await call('mom', 'GET', '/api/parent/summary')).data.documents.find((x) => x.id === data.id);
+    }
+    assert.equal(d.status, 'ready', d.note);
+    return d;
+  };
+  let before = seen.requests.length;
+  const past = await upload(subjects[1].id, 'midterm.pdf', 'Q1 Tick the right answer. Q2 Complete the sentence', 'past');
+  assert.equal(past.kind, 'past'); assert.equal(past.lessons, 0);
+  assert.equal(seen.requests.length, before, 'a past paper costs no AI call');
+  const book = await upload(subjects[1].id, 'fractions.pdf', 'A fraction is a part of a whole thing. Line');
+  assert.equal(book.lessons, 1); assert.equal(book.has_past, 1);
+  let last = seen.requests.at(-1);
+  assert.match(last.input[0].content, /A fraction is a part[\s\S]*PAST PAPERS FROM HIS SCHOOL[\s\S]*midterm\.pdf[\s\S]*Tick the right answer/);
+  assert.match(last.instructions, /Write the questions the way his teachers do/);
+  assert.ok(!seen.requests[0].instructions.includes('PAST PAPERS') && !seen.requests[0].input[0].content.includes('PAST PAPERS'), 'no past papers: plain generation');
+  assert.equal(doc.has_past, 0, 'style is per subject');
+  await upload(subjects[1].id, 'quiz2.pdf', 'Put a circle around the odd one out', 'past');
+  before = seen.requests.length;
+  assert.equal((await call('mom', 'POST', `/api/parent/documents/${book.id}/restyle`)).status, 200);
+  for (let i = 0; i < 40 && seen.requests.length === before; i++) await sleep(250);
+  await sleep(500);
+  assert.match(seen.requests.at(-1).input[0].content, /A fraction is a part[\s\S]*odd one out[\s\S]*Tick the right answer/, 'remake uses the newest papers first');
+  r = (await call('mom', 'GET', '/api/parent/summary')).data.documents.find((x) => x.id === book.id);
+  assert.equal(r.status, 'ready'); assert.equal(r.lessons, 1);
+  step('past quizzes and exams set the question style, per subject');
+
   // kid studies
   assert.equal((await call('kid', 'POST', '/api/login', { role: 'kid', pin: '0000' })).status, 401);
   assert.equal((await call('kid', 'POST', '/api/login', { role: 'kid', pin: '4321' })).status, 200);

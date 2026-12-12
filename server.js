@@ -349,8 +349,9 @@ app.get('/api/parent/summary', parent, (req, res) => {
     rewardRequests: all("SELECT * FROM reward_requests WHERE status = 'pending' ORDER BY id"),
     homework: all("SELECT * FROM homework WHERE status = 'pending' ORDER BY id"),
     subjects: all('SELECT id, name FROM subjects ORDER BY id'),
-    documents: all(`SELECT d.id, d.filename, d.status, d.note, s.name AS subject,
-      (SELECT COUNT(*) FROM lessons WHERE document_id = d.id) AS lessons
+    documents: all(`SELECT d.id, d.filename, d.status, d.note, d.kind, s.name AS subject,
+      (SELECT COUNT(*) FROM lessons WHERE document_id = d.id) AS lessons,
+      EXISTS (SELECT 1 FROM documents p WHERE p.subject_id = d.subject_id AND p.kind = 'past' AND p.status = 'ready') AS has_past
       FROM documents d JOIN subjects s ON s.id = d.subject_id ORDER BY d.id DESC`),
     ai: process.env.AI_MODE === 'mock' ? { mock: true, connected: true } : chatgpt.status(),
   });
@@ -466,9 +467,13 @@ async function processDocument(id) {
     status('working');
     const chunks = await ai.pdfChunks(fs.readFileSync(path.join(UPLOAD_DIR, doc.file)));
     if (!chunks.length) return status('error', 'no_text'); // scanned PDF: pictures of pages, no real text
+    if (doc.kind === 'past') { // a past quiz or exam: keep its text as a style example, no AI call
+      run('UPDATE documents SET style = ? WHERE id = ?', chunks.join('\n').slice(0, 3000), id);
+      return status('ready');
+    }
     const done = get('SELECT COUNT(*) AS n FROM lessons WHERE document_id = ?', id).n; // resume after a failure
     for (let i = done; i < Math.min(chunks.length, ai.MAX_LESSONS); i++) {
-      const lesson = await ai.makeLesson(chunks[i], i + 1);
+      const lesson = await ai.makeLesson(chunks[i], i + 1, styleFor(doc.subject_id));
       if (!get('SELECT 1 FROM documents WHERE id = ?', id)) return; // deleted meanwhile
       if (!lesson) continue;
       const row = run('INSERT INTO lessons (document_id, subject_id, idx, title, body, key_points, lang, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -486,16 +491,52 @@ async function processDocument(id) {
 }
 const enqueue = (id) => { queue = queue.then(() => processDocument(id)); };
 
+/** Past quizzes and exams Mom uploaded for a subject, newest first, as one style sample for the AI. */
+function styleFor(subjectId) {
+  return all("SELECT filename, style FROM documents WHERE subject_id = ? AND kind = 'past' AND status = 'ready' ORDER BY id DESC LIMIT 3", subjectId)
+    .map((d) => `--- ${d.filename} ---\n${d.style}`).join('\n\n').slice(0, 6000);
+}
+
+/** Rewrite the question bank of a book's lessons in the style of the past papers. Lessons and his results stay. */
+async function restyleDocument(id) {
+  const doc = get("SELECT * FROM documents WHERE id = ? AND kind = 'material'", id);
+  if (!doc) return;
+  const status = (s, note = null) => run('UPDATE documents SET status = ?, note = ? WHERE id = ?', s, note, id);
+  try {
+    status('working');
+    for (const l of all('SELECT id, idx, source FROM lessons WHERE document_id = ?', id)) {
+      const lesson = await ai.makeLesson(l.source, l.idx + 1, styleFor(doc.subject_id));
+      if (!lesson || !get('SELECT 1 FROM lessons WHERE id = ?', l.id)) continue;
+      run('DELETE FROM quizzes'); // quizzes in progress point at the old questions
+      run('DELETE FROM questions WHERE lesson_id = ?', l.id);
+      for (const q of lesson.questions) {
+        run('INSERT INTO questions (lesson_id, q, options, answer, explanation, type, level) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          l.id, q.q, JSON.stringify(q.options), q.answer, q.explanation, q.type, q.level);
+      }
+    }
+    status('ready', doc.note === 'truncated' ? 'truncated' : null);
+  } catch (err) {
+    console.error('[restyle]', err.message || err);
+    status('ready', String(err.message || err).slice(0, 300)); // the old questions are still there
+  }
+}
+
 app.post('/api/parent/documents', parent, upload(/^application\/pdf$/), wrap((req, res) => {
   const subject = get('SELECT id FROM subjects WHERE id = ?', req.body.subject_id);
   if (!req.file || !subject) return res.status(400).json({ error: 'bad_input' });
-  const { id } = run('INSERT INTO documents (subject_id, filename, file, created_at) VALUES (?, ?, ?, ?)',
-    subject.id, Buffer.from(req.file.originalname, 'latin1').toString('utf8').slice(0, 120), req.file.filename, now());
+  const { id } = run('INSERT INTO documents (subject_id, filename, file, kind, created_at) VALUES (?, ?, ?, ?, ?)',
+    subject.id, Buffer.from(req.file.originalname, 'latin1').toString('utf8').slice(0, 120), req.file.filename, req.body.kind === 'past' ? 'past' : 'material', now());
   enqueue(id);
   res.json({ id });
 }));
 
 app.post('/api/parent/documents/:id/retry', parent, wrap((req, res) => { enqueue(Number(req.params.id)); res.json({ ok: true }); }));
+
+app.post('/api/parent/documents/:id/restyle', parent, wrap((req, res) => {
+  const id = Number(req.params.id);
+  queue = queue.then(() => restyleDocument(id));
+  res.json({ ok: true });
+}));
 
 app.delete('/api/parent/documents/:id', parent, wrap((req, res) => {
   const doc = get('SELECT file FROM documents WHERE id = ?', req.params.id);

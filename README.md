@@ -9,6 +9,7 @@ A study platform for one child at home. The platform teaches from his own school
 - **Exam mode:** Mom enters an exam date and the lessons it covers. He gets a daily share of lessons, weakest first, and a daily practice quiz across the whole exam.
 - **Redeem:** he spends minutes when he wants. One clock covers all his devices, with pause, a daily free allowance, a cap on the bank and points that expire. Points can also buy rewards Mom defines.
 - **Locks:** Mom's lock button, plus scheduled locks for bedtime or school hours. His remaining minutes are always saved.
+- **School style:** upload past quizzes and exams for a subject (optional) and the questions are written the way his teachers write them. Without any, Hassala writes its own. Questions of books uploaded earlier can be remade in that style with one button.
 - **Mom's side:** today's summary, weak spots, approvals, bonus points, PDF uploads, and a progress report with weekly charts.
 - English and Arabic interface. Lessons follow the language of the PDF.
 
@@ -74,7 +75,7 @@ On home Wi-Fi she opens `http://<computer's address>:8787`. From work, the simpl
 npm test
 ```
 
-Runs the whole loop (setup, ChatGPT sign-in, PDF to lesson, levelled quiz with written answers, revision, points, goals, redeem, pause, locks and schedules, exam mode, rewards, expiry, report, device scan) against a stand-in ChatGPT and a stand-in router.
+Runs the whole loop (setup, ChatGPT sign-in, PDF to lesson, past papers as question style, levelled quiz with written answers, revision, points, goals, redeem, pause, locks and schedules, exam mode, rewards, expiry, report, device scan) against a stand-in ChatGPT and a stand-in router.
 
 ## Licence
 

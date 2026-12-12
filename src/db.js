@@ -64,6 +64,8 @@ const addColumn = (table, name, def) => {
   db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`);
   return true;
 };
+addColumn('documents', 'kind', "TEXT NOT NULL DEFAULT 'material'"); // material (book) | past (old quiz or exam)
+addColumn('documents', 'style', 'TEXT'); // text of a past paper, shown to the AI as a style example
 addColumn('questions', 'type', "TEXT NOT NULL DEFAULT 'mcq'"); // mcq | open
 addColumn('questions', 'level', 'INTEGER NOT NULL DEFAULT 2');  // 1 easy, 2 medium, 3 hard
 if (!columns('attempts').includes('exam_id')) {
