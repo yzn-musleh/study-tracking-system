@@ -15,6 +15,7 @@
   "dependencies": {
     "express": "^4.22.3",
     "multer": "^2.5.0",
+    "oui-data": "^2.1.77",
     "unpdf": "^3.1.0"
   }
 }
