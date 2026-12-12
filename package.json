@@ -1,0 +1,20 @@
+{
+  "name": "hassala",
+  "version": "0.1.0",
+  "description": "Hassala: study from your school PDFs, earn points, redeem them for screen time enforced by the home router.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server.js",
+    "demo": "AI_MODE=mock node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server.js",
+    "test": "node --disable-warning=ExperimentalWarning test/smoke.mjs"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "multer": "^2.5.0",
+    "unpdf": "^3.1.0"
+  }
+}

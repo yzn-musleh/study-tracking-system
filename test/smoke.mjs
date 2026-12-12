@@ -1,0 +1,214 @@
+// End-to-end check of the whole loop against a fake ChatGPT (sign-in, token
+// refresh, models, streaming Responses) and a fake router webhook.
+//   npm test
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const PORT = 8799, FAKE = 8798;
+const base = `http://127.0.0.1:${PORT}`;
+const seen = { router: [], refreshes: 0, challenge: null, requests: [] };
+
+// ----- fake OpenAI + fake router -----
+const lessonJson = JSON.stringify({
+  title: 'Plants', lesson: 'Plants make food from sunlight.\n\nThis is called photosynthesis.', key_points: ['Sunlight', 'Leaves'],
+  quiz: Array.from({ length: 5 }, (_, i) => ({ q: `Question ${i + 1}?`, options: ['a', 'b', 'c', 'd'], answer: 1, explanation: 'Because b.' })),
+});
+const fake = createServer(async (req, res) => {
+  const url = new URL(req.url, `http://127.0.0.1:${FAKE}`);
+  let body = '';
+  for await (const c of req) body += c;
+  const json = (o, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+  if (url.pathname === '/.well-known/openid-configuration') {
+    return json({ issuer: `http://127.0.0.1:${FAKE}`, authorization_endpoint: `http://127.0.0.1:${FAKE}/authorize`, token_endpoint: `http://127.0.0.1:${FAKE}/token` });
+  }
+  if (url.pathname === '/token') {
+    const p = new URLSearchParams(body);
+    if (p.get('grant_type') === 'authorization_code') {
+      assert.equal(p.get('client_id'), 'oaiapp_test');
+      assert.equal(createHash('sha256').update(p.get('code_verifier')).digest('base64url'), seen.challenge);
+    } else {
+      assert.equal(p.get('refresh_token'), `refresh${seen.refreshes}`);
+      seen.refreshes++;
+    }
+    const idToken = `x.${Buffer.from(JSON.stringify({ email: 'mom@example.com' })).toString('base64url')}.y`;
+    // expires_in 1s: every later model call must refresh, with a rotating refresh token.
+    return json({ access_token: `access${seen.refreshes}`, refresh_token: `refresh${seen.refreshes}`, expires_in: 1, token_type: 'Bearer', id_token: idToken, scope: 'openid chatgpt.tokens.use.direct' });
+  }
+  if (url.pathname === '/v1/models') return json({ models: [{ slug: 'gpt-test', display_name: 'GPT Test', visibility: 'list' }, { slug: 'hidden', display_name: 'x', visibility: 'hide' }] });
+  if (url.pathname === '/v1/responses') {
+    const r = JSON.parse(body);
+    seen.requests.push(r);
+    assert.equal(r.store, false); assert.equal(r.stream, true); assert.equal(r.model, 'gpt-test');
+    assert.match(req.headers.authorization, /^Bearer access\d+$/);
+    const text = r.input[0].content.includes('QUESTIONS HE GOT WRONG') ? 'Think about leaves again. You can do it.' : `Here you go: ${lessonJson}`;
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    for (let i = 0; i < text.length; i += 40) res.write(`event: response.output_text.delta\ndata: ${JSON.stringify({ type: 'response.output_text.delta', delta: text.slice(i, i + 40) })}\n\n`);
+    return res.end(`data: ${JSON.stringify({ type: 'response.completed' })}\n\n`);
+  }
+  if (url.pathname === '/router') { seen.router.push(JSON.parse(body)); return json({ ok: true }); }
+  json({ error: 'not_found' }, 404);
+}).listen(FAKE, '127.0.0.1');
+
+// ----- a tiny real PDF -----
+function makePdf(lines) {
+  const stream = `BT /F1 12 Tf 50 750 Td 14 TL ${lines.map((l) => `(${l}) Tj T*`).join(' ')} ET`;
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objs.map((o, i) => { const at = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(pdf, 'latin1');
+}
+
+// ----- the app under test -----
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hassala-test-'));
+const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], {
+  cwd: path.join(import.meta.dirname, '..'),
+  env: { ...process.env, PORT, DATA_DIR: dataDir, AI_MODE: '', OPENAI_MODEL: '',
+    OPENAI_AUTH_ISSUER: `http://127.0.0.1:${FAKE}`, OPENAI_API_BASE: `http://127.0.0.1:${FAKE}/v1`,
+    NETWORK_ADAPTER: 'webhook', NETWORK_WEBHOOK_URL: `http://127.0.0.1:${FAKE}/router` },
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+await new Promise((resolve) => server.stdout.on('data', (d) => String(d).includes('running') && resolve()));
+
+const jar = {};
+async function call(who, method, url, body, raw) {
+  const res = await fetch(base + url, {
+    method, redirect: 'manual',
+    headers: { ...(jar[who] ? { cookie: jar[who] } : {}), ...(body && !raw ? { 'content-type': 'application/json' } : {}) },
+    body: raw ? body : body ? JSON.stringify(body) : undefined,
+  });
+  const cookie = res.headers.get('set-cookie');
+  if (cookie) jar[who] = cookie.split(';')[0];
+  const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
+  return { status: res.status, data, location: res.headers.get('location') };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const step = (name) => console.log(`ok  ${name}`);
+
+try {
+  // setup
+  let r = await call('mom', 'POST', '/api/setup', { kid_name: 'Sami', grade: '5', parent_pin: '1234', kid_pin: '1234' });
+  assert.equal(r.status, 400, 'identical PINs are refused');
+  r = await call('mom', 'POST', '/api/setup', { kid_name: 'Sami', grade: '5', lang: 'ar', parent_pin: '1234', kid_pin: '4321',
+    subjects: ['Science', ' Math '], devices: [{ name: 'TV', mac: 'AA:BB:CC:00:11:22' }], daily_free_minutes: 30 });
+  assert.equal(r.status, 200);
+  await sleep(300);
+  assert.equal(seen.router.at(-1).action, 'block', 'devices are blocked from the start');
+  assert.deepEqual(seen.router.at(-1).devices, [{ name: 'TV', mac: 'AA:BB:CC:00:11:22' }]);
+  step('setup, devices blocked by default');
+
+  // Sign in with ChatGPT
+  r = await call('mom', 'POST', '/api/parent/chatgpt/connect');
+  const auth = new URL(r.data.url);
+  assert.equal(auth.searchParams.get('client_id'), 'dynamic_agent_client');
+  assert.equal(auth.searchParams.get('redirect_uri'), `${base}/auth/callback`);
+  assert.match(auth.searchParams.get('scope'), /chatgpt\.tokens\.use\.direct/);
+  seen.challenge = auth.searchParams.get('code_challenge');
+  r = await call('nobody', 'GET', `/auth/callback?code=abc&state=wrong&client_id=oaiapp_test`);
+  assert.match(r.location, /error=/, 'a wrong state is refused');
+  r = await call('nobody', 'GET', `/auth/callback?code=abc&state=${auth.searchParams.get('state')}&client_id=oaiapp_test`);
+  assert.match(r.location, /connected=1/);
+  r = await call('mom', 'GET', '/api/parent/chatgpt');
+  assert.equal(r.data.connected, true); assert.equal(r.data.email, 'mom@example.com'); assert.equal(r.data.planUsage, true);
+  assert.deepEqual(r.data.models, [{ id: 'gpt-test', name: 'GPT Test' }]);
+  step('ChatGPT sign-in (PKCE, issued client id, model list)');
+
+  // upload a PDF -> lesson + quiz
+  const subjects = (await call('mom', 'GET', '/api/parent/settings')).data.subjects;
+  assert.deepEqual(subjects.map((s) => s.name), ['Science', 'Math']);
+  const form = new FormData();
+  form.append('subject_id', String(subjects[0].id));
+  form.append('file', new Blob([makePdf(Array.from({ length: 12 }, (_, i) => `Plants make their own food from sunlight, water and air. Line ${i}.`))], { type: 'application/pdf' }), 'unit1.pdf');
+  r = await call('mom', 'POST', '/api/parent/documents', form, true);
+  assert.equal(r.status, 200);
+  let doc;
+  for (let i = 0; i < 40 && doc?.status !== 'ready' && doc?.status !== 'error'; i++) {
+    await sleep(250);
+    doc = (await call('mom', 'GET', '/api/parent/summary')).data.documents[0];
+  }
+  assert.equal(doc.status, 'ready', doc.note);
+  assert.equal(doc.lessons, 1);
+  assert.match(seen.requests[0].input[0].content, /Plants make their own food/, 'the PDF text is what the model sees');
+  step('PDF -> lesson and quiz through the Responses API');
+
+  // kid studies
+  assert.equal((await call('kid', 'POST', '/api/login', { role: 'kid', pin: '0000' })).status, 401);
+  assert.equal((await call('kid', 'POST', '/api/login', { role: 'kid', pin: '4321' })).status, 200);
+  assert.equal((await call('kid', 'GET', '/api/parent/summary')).status, 401, 'kid cannot open the parent side');
+  let home = (await call('kid', 'GET', '/api/kid/home')).data;
+  const lessonId = home.subjects[0].lessons[0].id;
+  const lesson = (await call('kid', 'GET', `/api/lessons/${lessonId}`)).data;
+  assert.equal(lesson.questions.length, 5);
+  assert.ok(!('answer' in lesson.questions[0]), 'answers are not sent to the browser');
+  const answer = (i) => Object.fromEntries(lesson.questions.map((q) => [q.id, i]));
+
+  r = await call('kid', 'POST', `/api/lessons/${lessonId}/attempt`, { answers: answer(0) });
+  assert.equal(r.data.passed, false); assert.equal(r.data.points, 5, 'effort points for the first try');
+  assert.ok(!('correct' in r.data.review[0]), 'correct answers stay hidden until he passes');
+  const rev = await call('kid', 'POST', `/api/attempts/${r.data.attemptId}/revision`);
+  assert.match(rev.data.revision, /leaves/);
+  r = await call('kid', 'POST', `/api/lessons/${lessonId}/attempt`, { answers: answer(0) });
+  assert.equal(r.data.points, 0, 'no effort points twice');
+  r = await call('kid', 'POST', `/api/lessons/${lessonId}/attempt`, { answers: answer(1) });
+  assert.equal(r.data.passed, true); assert.equal(r.data.points, 20); assert.equal(r.data.balance, 25);
+  r = await call('kid', 'POST', `/api/lessons/${lessonId}/attempt`, { answers: answer(1) });
+  assert.equal(r.data.points, 0, 'a passed lesson cannot be farmed');
+  assert.ok(seen.refreshes >= 1, 'expired access tokens are refreshed');
+  step('quiz: effort points, revision, pass, no farming, token refresh');
+
+  // bank and screen time
+  r = await call('kid', 'POST', '/api/screen/redeem', { minutes: 30 });
+  assert.equal(r.data.state, 'running'); assert.equal(r.data.remaining, 1800);
+  home = (await call('kid', 'GET', '/api/kid/home')).data;
+  assert.equal(home.balance, 25, 'the daily free allowance is used first'); assert.equal(home.freeLeft, 0);
+  await sleep(300);
+  assert.equal(seen.router.at(-1).action, 'unblock');
+  r = await call('kid', 'POST', '/api/screen/redeem', { minutes: 60 });
+  assert.equal(r.data.error, 'not_enough');
+  r = await call('kid', 'POST', '/api/screen/redeem', { minutes: 20 });
+  assert.ok(r.data.remaining > 2990 && r.data.remaining <= 3000, 'redeeming again extends the same clock');
+  r = await call('kid', 'POST', '/api/screen/pause');
+  assert.equal(r.data.state, 'paused');
+  await sleep(300);
+  assert.equal(seen.router.at(-1).action, 'block');
+  r = await call('kid', 'POST', '/api/screen/resume');
+  assert.equal(r.data.state, 'running');
+  step('redeem, one shared clock, pause and resume drive the router');
+
+  // parent side
+  r = await call('mom', 'POST', '/api/parent/lock', { locked: true });
+  assert.equal(r.data.state, 'paused'); assert.ok(r.data.remaining > 2900, 'his minutes are saved');
+  assert.equal((await call('kid', 'POST', '/api/screen/resume')).data.error, 'locked');
+  assert.equal((await call('kid', 'POST', '/api/screen/redeem', { minutes: 1 })).data.error, 'locked');
+  await call('mom', 'POST', '/api/parent/lock', { locked: false });
+  const hw = new FormData();
+  hw.append('note', 'Math page 12');
+  hw.append('file', new Blob([Buffer.from('fake image')], { type: 'image/jpeg' }), 'hw.jpg');
+  assert.equal((await call('kid', 'POST', '/api/homework', hw, true)).status, 200);
+  let sum = (await call('mom', 'GET', '/api/parent/summary')).data;
+  assert.equal(sum.homework.length, 1);
+  r = await call('mom', 'POST', `/api/parent/homework/${sum.homework[0].id}`, { decision: 'approve' });
+  assert.equal(r.data.points, 15);
+  r = await call('mom', 'POST', '/api/parent/bonus', { points: 500 });
+  assert.equal(r.data.balance, 180, 'the bank is capped');
+  sum = (await call('mom', 'GET', '/api/parent/summary')).data;
+  assert.equal(sum.today.usedMinutes, 50); assert.equal(sum.today.attempts.length, 4); assert.equal(sum.weak.length, 0);
+  step('parent lock, homework approval, bonus, cap, daily summary');
+
+  console.log('\nAll checks passed.');
+} finally {
+  server.kill();
+  fake.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
+}

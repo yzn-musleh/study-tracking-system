@@ -1,0 +1,108 @@
+// Interface text. Lessons themselves follow the language of the school PDF.
+const en = {
+  appName: 'Hassala', logout: 'Log out', otherLang: 'العربية', back: 'Back', save: 'Save', saved: 'Saved', cancel: 'Cancel',
+  error: 'Something went wrong. Try again.',
+  // setup + login
+  welcome: 'Welcome to Hassala', welcomeSub: 'Set it up once. It takes two minutes.',
+  kidName: "Child's name", grade: 'Grade', parentPin: 'Parent PIN (4 to 8 digits)', kidPin: "Child's PIN (4 to 8 digits)",
+  language: 'App language', subjects: 'School subjects', subjectsHint: 'Separate with commas, for example: Math, Science, Arabic',
+  devices: 'His devices', devicesHint: 'The devices the router will lock. The MAC address can be added later.',
+  deviceName: 'Device name', mac: 'MAC address', addDevice: 'Add device', remove: 'Remove',
+  rules: 'Rules', dailyFree: 'Free minutes every day', minutesPerPoint: 'Minutes per point', maxPoints: 'Most points he can save',
+  start: 'Start', pinsBad: 'Both PINs must be 4 to 8 digits and different from each other.',
+  whoAreYou: 'Who is this?', iAmParent: 'Parent', pin: 'PIN', enter: 'Enter', wrongPin: 'Wrong PIN.', wait: 'Too many tries. Wait a minute.',
+  // kid
+  hi: 'Hi', points: 'points', inBank: 'in your bank', freeToday: 'free minutes left today',
+  redeem: 'Use', min: 'min', pause: 'Pause', resume: 'Resume', timeLeft: 'left', paused: 'Paused',
+  locked: 'Screens are locked by Mom right now.', notEnough: 'Not enough points for that. Study a lesson to earn more.',
+  lessons: 'Lessons', noLessons: 'No lessons yet. Ask Mom to upload your school PDFs.',
+  statusNew: 'New', statusPassed: 'Passed', statusRetry: 'Try again',
+  listen: 'Listen', stop: 'Stop', keyPoints: 'Remember', takeQuiz: 'Take the quiz', quiz: 'Quiz', submit: 'Check my answers',
+  answerAll: 'Answer every question first.',
+  passedTitle: 'You passed!', failedTitle: 'Not yet. You can do it.', earned: 'You earned', score: 'Score',
+  revise: 'Show me what I missed', revision: 'Quick revision', retake: 'Take the quiz again', home: 'Home', preparing: 'Preparing…',
+  yourAnswer: 'Your answer', correctAnswer: 'Correct answer',
+  homework: 'Homework', homeworkHint: 'Take a photo of finished homework. Mom approves it and you get points.',
+  note: 'What is it?', sendPhoto: 'Send photo', sent: 'Sent to Mom', pending: 'Waiting', approved: 'Approved', rejected: 'Not accepted',
+  // parent
+  tabToday: 'Today', tabMaterial: 'School PDFs', tabSettings: 'Settings',
+  bank: 'Bank', usedToday: 'Screen minutes today', earnedToday: 'Points earned today', freeLeft: 'Free minutes left',
+  screens: 'Screens', open: 'Open', blocked: 'Locked', lockNow: 'Lock all screens', unlock: 'Remove lock',
+  lockedByYou: 'Locked by you. His remaining minutes are saved.',
+  studiedToday: 'Studied today', nothingToday: 'Nothing yet today.', weakSpots: 'Weak spots', weakNone: 'None. Every quiz he tried is passed.',
+  tries: 'tries', best: 'best',
+  approvals: 'Homework to approve', approve: 'Approve', reject: 'Reject',
+  bonus: 'Give a bonus', bonusPoints: 'Points', bonusBtn: 'Give', bonusGiven: 'Bonus added',
+  uploadPdf: 'Upload a school PDF', subject: 'Subject', upload: 'Upload', uploadHint: 'One unit or chapter per PDF works best. It must be a real text PDF, not photos of pages.',
+  uploaded: 'Uploaded. Lessons are being prepared.', needSubject: 'Add a subject first in Settings.',
+  docs: 'Uploaded PDFs', none: 'None yet.', lessonsCount: 'lessons', retry: 'Retry', delete: 'Delete', confirmDelete: 'Delete this and its lessons?',
+  st_queued: 'Waiting', st_working: 'Preparing lessons…', st_ready: 'Ready', st_error: 'Failed',
+  noText: 'This PDF has no real text (it is scanned pictures). Use a text PDF.', truncated: 'Long PDF: only the first part was used. Split it into chapters.',
+  aiTitle: 'AI (ChatGPT plan)', aiMock: 'Demo mode: lessons are placeholders, ChatGPT is not used.',
+  aiOff: 'Not connected. Lessons cannot be prepared until ChatGPT is connected.', aiOn: 'Connected as',
+  connect: 'Sign in with ChatGPT', disconnect: 'Disconnect', model: 'Model',
+  notLocal: 'Do this once on the computer that runs Hassala, at this address:', noPlanUsage: 'This account did not allow plan usage. Connect again and allow it.',
+  connectedOk: 'ChatGPT connected.',
+  child: 'Child', pinsChange: 'Change PINs (leave empty to keep)', newParentPin: 'New parent PIN', newKidPin: "New child PIN",
+  passScore: 'Pass mark (%)', pointsPass: 'Points for passing a quiz', pointsEffort: 'Points for a first try that fails', pointsHomework: 'Points for approved homework',
+  router: 'Router', routerSim: 'Simulated router: nothing is really locked yet. See the README to connect the real one.', routerErr: 'Router error',
+  addSubject: 'Add subjects',
+};
+
+const ar = {
+  appName: 'حصّالة', logout: 'خروج', otherLang: 'English', back: 'رجوع', save: 'حفظ', saved: 'تم الحفظ', cancel: 'إلغاء',
+  error: 'حدث خطأ. حاول مرة أخرى.',
+  welcome: 'أهلاً بك في حصّالة', welcomeSub: 'إعداد لمرة واحدة، يستغرق دقيقتين.',
+  kidName: 'اسم الطفل', grade: 'الصف', parentPin: 'رمز ولي الأمر (٤ إلى ٨ أرقام)', kidPin: 'رمز الطفل (٤ إلى ٨ أرقام)',
+  language: 'لغة التطبيق', subjects: 'المواد الدراسية', subjectsHint: 'افصل بينها بفاصلة، مثال: رياضيات، علوم، عربي',
+  devices: 'أجهزته', devicesHint: 'الأجهزة التي سيقفلها الراوتر. يمكن إضافة عنوان MAC لاحقاً.',
+  deviceName: 'اسم الجهاز', mac: 'عنوان MAC', addDevice: 'إضافة جهاز', remove: 'حذف',
+  rules: 'القواعد', dailyFree: 'دقائق مجانية كل يوم', minutesPerPoint: 'دقائق لكل نقطة', maxPoints: 'أقصى عدد نقاط يمكن ادخاره',
+  start: 'ابدأ', pinsBad: 'يجب أن يكون كل رمز من ٤ إلى ٨ أرقام وأن يختلف الرمزان.',
+  whoAreYou: 'من أنت؟', iAmParent: 'ولي الأمر', pin: 'الرمز', enter: 'دخول', wrongPin: 'الرمز غير صحيح.', wait: 'محاولات كثيرة. انتظر دقيقة.',
+  hi: 'مرحباً', points: 'نقطة', inBank: 'في حصّالتك', freeToday: 'دقيقة مجانية باقية اليوم',
+  redeem: 'استخدم', min: 'د', pause: 'إيقاف مؤقت', resume: 'متابعة', timeLeft: 'باقية', paused: 'متوقف مؤقتاً',
+  locked: 'الشاشات مقفلة من ماما الآن.', notEnough: 'نقاطك لا تكفي. ادرس درساً لتكسب المزيد.',
+  lessons: 'الدروس', noLessons: 'لا توجد دروس بعد. اطلب من ماما رفع ملفات المدرسة.',
+  statusNew: 'جديد', statusPassed: 'ناجح', statusRetry: 'حاول مجدداً',
+  listen: 'استمع', stop: 'إيقاف', keyPoints: 'تذكّر', takeQuiz: 'ابدأ الاختبار', quiz: 'اختبار', submit: 'تحقق من إجاباتي',
+  answerAll: 'أجب عن كل الأسئلة أولاً.',
+  passedTitle: 'نجحت!', failedTitle: 'ليس بعد. أنت تستطيع.', earned: 'كسبت', score: 'النتيجة',
+  revise: 'أرني ما أخطأت فيه', revision: 'مراجعة سريعة', retake: 'أعد الاختبار', home: 'الرئيسية', preparing: 'جارٍ التحضير…',
+  yourAnswer: 'إجابتك', correctAnswer: 'الإجابة الصحيحة',
+  homework: 'الواجب', homeworkHint: 'صوّر واجبك بعد إنهائه. توافق ماما عليه فتحصل على نقاط.',
+  note: 'ما هو؟', sendPhoto: 'أرسل الصورة', sent: 'أُرسلت إلى ماما', pending: 'بانتظار الموافقة', approved: 'مقبول', rejected: 'غير مقبول',
+  tabToday: 'اليوم', tabMaterial: 'ملفات المدرسة', tabSettings: 'الإعدادات',
+  bank: 'الحصّالة', usedToday: 'دقائق الشاشة اليوم', earnedToday: 'نقاط اليوم', freeLeft: 'دقائق مجانية باقية',
+  screens: 'الشاشات', open: 'مفتوحة', blocked: 'مقفلة', lockNow: 'اقفل كل الشاشات', unlock: 'إزالة القفل',
+  lockedByYou: 'مقفلة من قبلك. دقائقه الباقية محفوظة.',
+  studiedToday: 'ما درسه اليوم', nothingToday: 'لا شيء بعد اليوم.', weakSpots: 'نقاط الضعف', weakNone: 'لا يوجد. نجح في كل اختبار جرّبه.',
+  tries: 'محاولات', best: 'أفضل نتيجة',
+  approvals: 'واجبات بانتظار الموافقة', approve: 'قبول', reject: 'رفض',
+  bonus: 'أعطِ مكافأة', bonusPoints: 'نقاط', bonusBtn: 'أعطِ', bonusGiven: 'أضيفت المكافأة',
+  uploadPdf: 'ارفع ملف PDF مدرسي', subject: 'المادة', upload: 'رفع', uploadHint: 'الأفضل وحدة أو فصل واحد لكل ملف. يجب أن يكون PDF نصياً وليس صوراً للصفحات.',
+  uploaded: 'تم الرفع. يجري تحضير الدروس.', needSubject: 'أضف مادة أولاً من الإعدادات.',
+  docs: 'الملفات المرفوعة', none: 'لا يوجد بعد.', lessonsCount: 'دروس', retry: 'أعد المحاولة', delete: 'حذف', confirmDelete: 'حذف هذا مع دروسه؟',
+  st_queued: 'بالانتظار', st_working: 'يجري تحضير الدروس…', st_ready: 'جاهز', st_error: 'فشل',
+  noText: 'هذا الملف لا يحتوي نصاً حقيقياً (صور ممسوحة). استخدم PDF نصياً.', truncated: 'ملف طويل: استُخدم الجزء الأول فقط. قسّمه إلى فصول.',
+  aiTitle: 'الذكاء الاصطناعي (اشتراك ChatGPT)', aiMock: 'وضع تجريبي: الدروس نماذج فقط ولا يُستخدم ChatGPT.',
+  aiOff: 'غير متصل. لا يمكن تحضير الدروس قبل ربط ChatGPT.', aiOn: 'متصل باسم',
+  connect: 'تسجيل الدخول بـ ChatGPT', disconnect: 'قطع الاتصال', model: 'النموذج',
+  notLocal: 'افعل هذا مرة واحدة على الحاسوب الذي يشغّل حصّالة، على هذا العنوان:', noPlanUsage: 'هذا الحساب لم يسمح باستخدام الاشتراك. اربطه مجدداً واسمح بذلك.',
+  connectedOk: 'تم ربط ChatGPT.',
+  child: 'الطفل', pinsChange: 'تغيير الرموز (اتركها فارغة للإبقاء)', newParentPin: 'رمز ولي الأمر الجديد', newKidPin: 'رمز الطفل الجديد',
+  passScore: 'درجة النجاح (%)', pointsPass: 'نقاط النجاح في اختبار', pointsEffort: 'نقاط أول محاولة غير ناجحة', pointsHomework: 'نقاط الواجب المقبول',
+  router: 'الراوتر', routerSim: 'راوتر تجريبي: لا شيء يُقفل فعلياً بعد. راجع ملف README لربط الراوتر الحقيقي.', routerErr: 'خطأ في الراوتر',
+  addSubject: 'إضافة مواد',
+};
+
+const dict = { en, ar };
+export let lang = localStorage.getItem('lang') || 'en';
+export const t = (key) => dict[lang][key] ?? en[key] ?? key;
+export function setLang(l) {
+  lang = l === 'ar' ? 'ar' : 'en';
+  localStorage.setItem('lang', lang);
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+}
+export const hasLang = () => !!localStorage.getItem('lang');
